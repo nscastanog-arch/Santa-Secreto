@@ -4,6 +4,7 @@ const FIREBASE_DB_URL = "https://santa-secreto-165b8-default-rtdb.firebaseio.com
 // CONFIGURACIÓN DE ADMINISTRADOR
 const ADMIN_NAME = "Nicolas";
 const ADMIN_PASSWORD = "123"; // <-- Cambia aquí la contraseña que quieras usar
+const LAST_USER_KEY = "santa_secreto_last_user_v1";
 
 const defaultMembers = [
   "Nicolas",
@@ -24,6 +25,7 @@ const defaultMembers = [
   "Wilson"
 ];
 
+// 16 avatares únicos para los 16 integrantes
 const availableAvatars = [
   { emoji: "🎅", label: "Santa" },
   { emoji: "🤶", label: "Mamá Noel" },
@@ -36,13 +38,17 @@ const availableAvatars = [
   { emoji: "👼", label: "Angelito" },
   { emoji: "🧸", label: "Osito" },
   { emoji: "🦊", label: "Zorrito" },
-  { emoji: "🎄", label: "Pino" }
+  { emoji: "🎄", label: "Pino" },
+  { emoji: "🎁", label: "Regalo" },
+  { emoji: "🔔", label: "Campana" },
+  { emoji: "🕯️", label: "Vela" },
+  { emoji: "❄️", label: "Copo" }
 ];
 
 let members = [...defaultMembers];
 let gifts = {};
 let userAvatars = {};
-let currentUser = "";
+let currentUser = localStorage.getItem(LAST_USER_KEY) || "";
 let isAdminAuthenticated = false;
 let selectedModalAvatar = availableAvatars[0].emoji;
 
@@ -104,7 +110,6 @@ async function loadStateFromCloud(silent = false) {
       gifts = data.gifts || {};
       userAvatars = data.userAvatars || {};
     } else {
-      // Inicializa la base de datos por primera vez con la lista familiar
       await saveStateToCloud(true);
     }
 
@@ -114,15 +119,27 @@ async function loadStateFromCloud(silent = false) {
     renderInspectedMember();
     renderGifts();
 
-    // Si el modal inicial sigue abierto, actualiza también la lista de nombres ahí
+    // Si el modal inicial sigue abierto, actualiza nombres y avatares ocupados en tiempo real
     if (!welcomeOverlay.classList.contains("hidden")) {
       const prevWelcome = welcomeMemberSelect.value;
       welcomeMemberSelect.innerHTML = members
-        .map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`)
+        .map((name) => {
+          const av = userAvatars[name] ? `${userAvatars[name]} ` : "";
+          return `<option value="${escapeHtml(name)}">${av}${escapeHtml(name)}</option>`;
+        })
         .join("");
+
       if (prevWelcome && members.includes(prevWelcome)) {
         welcomeMemberSelect.value = prevWelcome;
       }
+
+      const activeModalPerson = welcomeMemberSelect.value;
+      if (userAvatars[activeModalPerson]) {
+        selectedModalAvatar = userAvatars[activeModalPerson];
+      } else if (getAvatarOwner(selectedModalAvatar, activeModalPerson)) {
+        selectedModalAvatar = getFirstFreeAvatar(activeModalPerson);
+      }
+      renderAvatarChoices();
     }
   } catch (err) {
     if (!silent) {
@@ -159,6 +176,22 @@ function getMemberAvatar(name) {
   return userAvatars[name] || "🎄";
 }
 
+// Devuelve el nombre de quien ya escogió ese emoji (ignorando a la persona actual)
+function getAvatarOwner(emoji, ignorePerson = "") {
+  for (const [person, savedEmoji] of Object.entries(userAvatars)) {
+    if (savedEmoji === emoji && person !== ignorePerson && members.includes(person)) {
+      return person;
+    }
+  }
+  return null;
+}
+
+// Busca el primer avatar disponible que nadie haya tomado todavía
+function getFirstFreeAvatar(person = "") {
+  const free = availableAvatars.find((av) => !getAvatarOwner(av.emoji, person));
+  return free ? free.emoji : availableAvatars[0].emoji;
+}
+
 function isAdminUser(name) {
   return name.trim().toLowerCase() === ADMIN_NAME.toLowerCase();
 }
@@ -185,21 +218,28 @@ tabButtons.forEach((btn) => {
   btn.addEventListener("click", () => switchMobileTab(btn.dataset.tab));
 });
 
-/* MODAL INICIAL, AVATARES Y CONTRASEÑA DE NICOLAS */
+/* MODAL INICIAL, AVATARES EXCLUSIVOS Y CONTRASEÑA DE NICOLAS */
 function renderAvatarChoices() {
+  const activePerson = welcomeMemberSelect.value;
+
   avatarGrid.innerHTML = availableAvatars
-    .map(
-      (av) => `
-      <button
-        type="button"
-        class="avatar-option ${av.emoji === selectedModalAvatar ? "selected" : ""}"
-        data-emoji="${av.emoji}"
-      >
-        <span class="avatar-emoji">${av.emoji}</span>
-        <span class="avatar-label">${av.label}</span>
-      </button>
-    `
-    )
+    .map((av) => {
+      const owner = getAvatarOwner(av.emoji, activePerson);
+      const isTaken = Boolean(owner);
+      const isSelected = !isTaken && av.emoji === selectedModalAvatar;
+
+      return `
+        <button
+          type="button"
+          class="avatar-option ${isSelected ? "selected" : ""} ${isTaken ? "taken" : ""}"
+          data-emoji="${av.emoji}"
+          ${isTaken ? `disabled title="Ya fue elegido por ${escapeAttr(owner)}"` : ""}
+        >
+          <span class="avatar-emoji">${av.emoji}</span>
+          <span class="avatar-label">${isTaken ? `De ${escapeHtml(owner.split(" ")[0])}` : av.label}</span>
+        </button>
+      `;
+    })
     .join("");
 }
 
@@ -217,7 +257,7 @@ function toggleAdminPasswordField() {
 
 avatarGrid.addEventListener("click", (e) => {
   const btn = e.target.closest(".avatar-option");
-  if (!btn) return;
+  if (!btn || btn.disabled) return;
   selectedModalAvatar = btn.dataset.emoji;
   renderAvatarChoices();
 });
@@ -226,8 +266,10 @@ welcomeMemberSelect.addEventListener("change", () => {
   const chosenName = welcomeMemberSelect.value;
   if (userAvatars[chosenName]) {
     selectedModalAvatar = userAvatars[chosenName];
-    renderAvatarChoices();
+  } else {
+    selectedModalAvatar = getFirstFreeAvatar(chosenName);
   }
+  renderAvatarChoices();
   toggleAdminPasswordField();
 });
 
@@ -240,7 +282,10 @@ adminPasswordInput.addEventListener("keydown", (e) => {
 
 function openWelcomeModal() {
   welcomeMemberSelect.innerHTML = members
-    .map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`)
+    .map((name) => {
+      const av = userAvatars[name] ? `${userAvatars[name]} ` : "";
+      return `<option value="${escapeHtml(name)}">${av}${escapeHtml(name)}</option>`;
+    })
     .join("");
 
   if (currentUser && members.includes(currentUser)) {
@@ -248,7 +293,7 @@ function openWelcomeModal() {
   }
 
   const initialName = welcomeMemberSelect.value;
-  selectedModalAvatar = userAvatars[initialName] || availableAvatars[0].emoji;
+  selectedModalAvatar = userAvatars[initialName] || getFirstFreeAvatar(initialName);
   renderAvatarChoices();
   toggleAdminPasswordField();
   welcomeOverlay.classList.remove("hidden");
@@ -289,10 +334,20 @@ enterAppBtn.addEventListener("click", async () => {
   enterAppBtn.disabled = true;
   enterAppBtn.textContent = "Conectando... 🎄";
 
-  // Trae los últimos datos antes de guardar el avatar para no sobrescribir cambios de otros
+  // Trae los últimos datos antes de guardar para evitar que dos personas elijan el mismo muñeco a la vez
   await loadStateFromCloud(true);
 
+  const conflictOwner = getAvatarOwner(selectedModalAvatar, chosenName);
+  if (conflictOwner) {
+    enterAppBtn.disabled = false;
+    enterAppBtn.textContent = "Entrar con mi avatar 🎄";
+    renderAvatarChoices();
+    showToast(`¡Ups! ${conflictOwner} acaba de elegir ese muñeco. Escoge otro 🎄`);
+    return;
+  }
+
   currentUser = chosenName;
+  localStorage.setItem(LAST_USER_KEY, chosenName);
   userAvatars[chosenName] = selectedModalAvatar;
   await saveStateToCloud(true);
 
@@ -428,7 +483,7 @@ function renderSlotPreview(slotIndex, src) {
 
 function populateMemberSelect() {
   const previousFormSelection = memberSelect.value || currentUser;
-  const previousInspectSelection = inspectMemberSelect.value;
+  const previousInspectSelection = inspectMemberSelect.value || currentUser;
 
   const optionsHtml = members
     .map((name) => `<option value="${escapeHtml(name)}">${getMemberAvatar(name)} ${escapeHtml(name)}</option>`)
@@ -518,6 +573,10 @@ function renderInspectedMember() {
   if (!person) return;
 
   const avatar = getMemberAvatar(person);
+  const avatarNote = userAvatars[person]
+    ? `Muñeco elegido: <strong>${userAvatars[person]}</strong>`
+    : "Aún sin muñeco elegido";
+
   if (hasValidGifts(person)) {
     inspectedGiftBox.innerHTML = `
       <div class="inspect-card">
@@ -525,6 +584,7 @@ function renderInspectedMember() {
           <div class="gift-person"><span>${avatar}</span> ${escapeHtml(person)}</div>
           <span class="status-pill ready">✅ Ya puso regalo</span>
         </div>
+        <p class="helper-text" style="margin-bottom: 10px;">${avatarNote}</p>
         ${buildPublishedOptionsHtml(person, gifts[person].items)}
       </div>
     `;
@@ -535,6 +595,7 @@ function renderInspectedMember() {
           <div class="gift-person"><span>${avatar}</span> ${escapeHtml(person)}</div>
           <span class="status-pill waiting">⏳ Todavía falta</span>
         </div>
+        <p class="helper-text" style="margin-bottom: 8px;">${avatarNote}</p>
         <p class="pending-message">
           <strong>${escapeHtml(person)}</strong> aún no ha subido sus ideas de regalo. ¡Recuérdale en el grupo! 🎄
         </p>
@@ -683,7 +744,6 @@ giftForm.addEventListener("submit", async (e) => {
   submitBtn.disabled = true;
   submitBtn.textContent = "Guardando en la nube... ☁️";
 
-  // Sincroniza antes de guardar para mantener intactos los regalos de los demás familiares
   await loadStateFromCloud(true);
 
   gifts[person] = {
@@ -752,13 +812,28 @@ function escapeAttr(str) {
   return String(str).replace(/"/g, "&quot;");
 }
 
-// INICIALIZACIÓN Y SINCRONIZACIÓN AUTOMÁTICA CADA 20 SEGUNDOS
-populateMemberSelect();
-renderStatus();
-renderInspectedMember();
-renderGifts();
-updateCountdown();
-setInterval(updateCountdown, 1000);
-openWelcomeModal();
-loadStateFromCloud(true);
-setInterval(() => loadStateFromCloud(true), 20000);
+// INICIALIZACIÓN: CARGA DATOS DE LA NUBE PRIMERO PARA SABER QUÉ MUÑECOS YA ESTÁN OCUPADOS
+async function initApp() {
+  populateMemberSelect();
+  updateCountdown();
+  setInterval(updateCountdown, 1000);
+
+  await loadStateFromCloud(true);
+
+  // Si ya había entrado antes desde este celular (y no es Admin), entra directo con su nombre y muñeco
+  if (currentUser && members.includes(currentUser) && !isAdminUser(currentUser)) {
+    memberSelect.value = currentUser;
+    inspectMemberSelect.value = currentUser;
+    loadSelectedMemberForm();
+    updateActiveUserUI();
+    renderStatus();
+    renderInspectedMember();
+    renderGifts();
+  } else {
+    openWelcomeModal();
+  }
+
+  setInterval(() => loadStateFromCloud(true), 20000);
+}
+
+initApp();
