@@ -1,6 +1,5 @@
-const STORAGE_MEMBERS_KEY = "santa_secreto_familia_miembros_v9";
-const STORAGE_GIFTS_KEY = "santa_secreto_familia_regalos_v5";
-const STORAGE_AVATARS_KEY = "santa_secreto_familia_avatares_v4";
+// CONEXIÓN A TU BASE DE DATOS EN TIEMPO REAL (FIREBASE)
+const FIREBASE_DB_URL = "https://santa-secreto-165b8-default-rtdb.firebaseio.com";
 
 // CONFIGURACIÓN DE ADMINISTRADOR
 const ADMIN_NAME = "Nicolas";
@@ -40,9 +39,9 @@ const availableAvatars = [
   { emoji: "🎄", label: "Pino" }
 ];
 
-let members = JSON.parse(localStorage.getItem(STORAGE_MEMBERS_KEY)) || defaultMembers;
-let gifts = JSON.parse(localStorage.getItem(STORAGE_GIFTS_KEY)) || {};
-let userAvatars = JSON.parse(localStorage.getItem(STORAGE_AVATARS_KEY)) || {};
+let members = [...defaultMembers];
+let gifts = {};
+let userAvatars = {};
 let currentUser = "";
 let isAdminAuthenticated = false;
 let selectedModalAvatar = availableAvatars[0].emoji;
@@ -91,13 +90,68 @@ function showToast(message) {
   setTimeout(() => toast.classList.remove("show"), 2600);
 }
 
-function saveState() {
+/* SINCRONIZACIÓN CON FIREBASE REALTIME DATABASE */
+async function loadStateFromCloud(silent = false) {
   try {
-    localStorage.setItem(STORAGE_MEMBERS_KEY, JSON.stringify(members));
-    localStorage.setItem(STORAGE_GIFTS_KEY, JSON.stringify(gifts));
-    localStorage.setItem(STORAGE_AVATARS_KEY, JSON.stringify(userAvatars));
+    const response = await fetch(`${FIREBASE_DB_URL}/santaData.json`);
+    if (!response.ok) throw new Error("Error de conexión con Firebase");
+
+    const data = await response.json();
+    if (data) {
+      if (Array.isArray(data.members) && data.members.length > 0) {
+        members = data.members;
+      }
+      gifts = data.gifts || {};
+      userAvatars = data.userAvatars || {};
+    } else {
+      // Inicializa la base de datos por primera vez con la lista familiar
+      await saveStateToCloud(true);
+    }
+
+    populateMemberSelect();
+    updateActiveUserUI();
+    renderStatus();
+    renderInspectedMember();
+    renderGifts();
+
+    // Si el modal inicial sigue abierto, actualiza también la lista de nombres ahí
+    if (!welcomeOverlay.classList.contains("hidden")) {
+      const prevWelcome = welcomeMemberSelect.value;
+      welcomeMemberSelect.innerHTML = members
+        .map((name) => `<option value="${escapeHtml(name)}">${escapeHtml(name)}</option>`)
+        .join("");
+      if (prevWelcome && members.includes(prevWelcome)) {
+        welcomeMemberSelect.value = prevWelcome;
+      }
+    }
   } catch (err) {
-    showToast("⚠️ Memoria llena: usa fotos más livianas");
+    if (!silent) {
+      showToast("⚠️ No se pudo sincronizar con la nube. Revisa tu internet.");
+    }
+  }
+}
+
+async function saveStateToCloud(silent = false) {
+  try {
+    const payload = {
+      members,
+      gifts,
+      userAvatars
+    };
+
+    const response = await fetch(`${FIREBASE_DB_URL}/santaData.json`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+
+    if (!response.ok) throw new Error("No se pudo guardar en Firebase");
+    return true;
+  } catch (err) {
+    if (!silent) {
+      showToast("⚠️ Error al guardar en la nube. Verifica las reglas de Firebase.");
+    }
+    return false;
   }
 }
 
@@ -216,7 +270,7 @@ function updateActiveUserUI() {
   }
 }
 
-enterAppBtn.addEventListener("click", () => {
+enterAppBtn.addEventListener("click", async () => {
   const chosenName = welcomeMemberSelect.value;
   if (!chosenName) return;
 
@@ -232,9 +286,15 @@ enterAppBtn.addEventListener("click", () => {
     isAdminAuthenticated = false;
   }
 
+  enterAppBtn.disabled = true;
+  enterAppBtn.textContent = "Conectando... 🎄";
+
+  // Trae los últimos datos antes de guardar el avatar para no sobrescribir cambios de otros
+  await loadStateFromCloud(true);
+
   currentUser = chosenName;
   userAvatars[chosenName] = selectedModalAvatar;
-  saveState();
+  await saveStateToCloud(true);
 
   populateMemberSelect();
   memberSelect.value = chosenName;
@@ -245,7 +305,10 @@ enterAppBtn.addEventListener("click", () => {
   renderInspectedMember();
   renderGifts();
 
+  enterAppBtn.disabled = false;
+  enterAppBtn.textContent = "Entrar con mi avatar 🎄";
   welcomeOverlay.classList.add("hidden");
+
   showToast(
     isAdminAuthenticated
       ? `¡Bienvenido Admin ${chosenName} ${selectedModalAvatar}! 👑`
@@ -292,7 +355,7 @@ function updateCountdown() {
 }
 
 /* COMPRESIÓN DE IMAGEN PARA FOTOS DE CELULAR */
-function compressImageFile(file, maxWidth = 650, quality = 0.7) {
+function compressImageFile(file, maxWidth = 600, quality = 0.68) {
   return new Promise((resolve) => {
     const reader = new FileReader();
     reader.onload = (event) => {
@@ -382,7 +445,6 @@ function populateMemberSelect() {
     inspectMemberSelect.value = previousInspectSelection;
   }
 
-  loadSelectedMemberForm();
   membersInput.value = members.join(", ");
 }
 
@@ -566,7 +628,7 @@ function renderGifts() {
     .join("");
 }
 
-giftsList.addEventListener("click", (e) => {
+giftsList.addEventListener("click", async (e) => {
   const btn = e.target.closest("button[data-action]");
   if (!btn) return;
   const person = btn.dataset.person;
@@ -584,19 +646,22 @@ giftsList.addEventListener("click", (e) => {
     document.getElementById("giftTitle1").focus();
     formSection.scrollIntoView({ behavior: "smooth", block: "start" });
   } else if (action === "delete") {
+    await loadStateFromCloud(true);
     delete gifts[person];
-    saveState();
-    renderStatus();
-    renderInspectedMember();
-    renderGifts();
-    if (memberSelect.value === person) {
-      loadSelectedMemberForm();
+    const ok = await saveStateToCloud();
+    if (ok) {
+      renderStatus();
+      renderInspectedMember();
+      renderGifts();
+      if (memberSelect.value === person) {
+        loadSelectedMemberForm();
+      }
+      showToast(`Opciones de ${person} eliminadas ☁️`);
     }
-    showToast(`Opciones de ${person} eliminadas`);
   }
 });
 
-giftForm.addEventListener("submit", (e) => {
+giftForm.addEventListener("submit", async (e) => {
   e.preventDefault();
   const person = memberSelect.value;
 
@@ -614,6 +679,13 @@ giftForm.addEventListener("submit", (e) => {
     return;
   }
 
+  const submitBtn = giftForm.querySelector('button[type="submit"]');
+  submitBtn.disabled = true;
+  submitBtn.textContent = "Guardando en la nube... ☁️";
+
+  // Sincroniza antes de guardar para mantener intactos los regalos de los demás familiares
+  await loadStateFromCloud(true);
+
   gifts[person] = {
     items: [
       { title: title1, description: desc1, image: slotImages[1].trim() },
@@ -622,17 +694,23 @@ giftForm.addEventListener("submit", (e) => {
     ]
   };
 
-  saveState();
-  populateMemberSelect();
-  inspectMemberSelect.value = person;
-  renderStatus();
-  renderInspectedMember();
-  renderGifts();
-  switchMobileTab("inspectSection");
-  showToast(`¡Opciones de ${person} guardadas! 🎁`);
+  const saved = await saveStateToCloud();
+
+  submitBtn.disabled = false;
+  submitBtn.textContent = "Guardar mis opciones 🎁";
+
+  if (saved) {
+    populateMemberSelect();
+    inspectMemberSelect.value = person;
+    renderStatus();
+    renderInspectedMember();
+    renderGifts();
+    switchMobileTab("inspectSection");
+    showToast(`¡Opciones de ${person} guardadas para todos! 🎁`);
+  }
 });
 
-saveMembersBtn.addEventListener("click", () => {
+saveMembersBtn.addEventListener("click", async () => {
   if (!isAdminAuthenticated) {
     showToast("Acceso restringido al administrador");
     return;
@@ -648,14 +726,18 @@ saveMembersBtn.addEventListener("click", () => {
     return;
   }
 
+  await loadStateFromCloud(true);
   members = [...new Set(parsed)];
-  saveState();
-  populateMemberSelect();
-  updateActiveUserUI();
-  renderStatus();
-  renderInspectedMember();
-  renderGifts();
-  showToast("Lista familiar actualizada ✨");
+  const saved = await saveStateToCloud();
+
+  if (saved) {
+    populateMemberSelect();
+    updateActiveUserUI();
+    renderStatus();
+    renderInspectedMember();
+    renderGifts();
+    showToast("Lista familiar actualizada en la nube ✨");
+  }
 });
 
 function escapeHtml(str) {
@@ -670,7 +752,7 @@ function escapeAttr(str) {
   return String(str).replace(/"/g, "&quot;");
 }
 
-// INICIALIZACIÓN
+// INICIALIZACIÓN Y SINCRONIZACIÓN AUTOMÁTICA CADA 20 SEGUNDOS
 populateMemberSelect();
 renderStatus();
 renderInspectedMember();
@@ -678,3 +760,5 @@ renderGifts();
 updateCountdown();
 setInterval(updateCountdown, 1000);
 openWelcomeModal();
+loadStateFromCloud(true);
+setInterval(() => loadStateFromCloud(true), 20000);
