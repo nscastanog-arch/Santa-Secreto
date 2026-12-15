@@ -2,285 +2,235 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#143d24" />
-  <title>Santa Secreto Familiar 🎄</title>
-  <link rel="stylesheet" href="styles.css" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🎄 Santa Secreto Familiar</title>
+  <link rel="stylesheet" href="styles.css?v=5" />
 </head>
 <body>
-  <!-- MODAL INICIAL DE BIENVENIDA, AVATAR Y CONTRASEÑA ADMIN -->
-  <div class="welcome-overlay" id="welcomeOverlay">
-    <div class="welcome-modal">
-      <div class="snow-banner">❄️ 🎄 🎅 🎁 ✨</div>
-      <h2>¡Santa Secreto Familiar!</h2>
-      <p>Elige tu nombre y tu muñeco navideño para entrar:</p>
+  <!-- MODAL DE BIENVENIDA Y SELECCIÓN DE AVATAR -->
+  <div id="welcomeOverlay" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-badge">🎄 Edicion Familiar</div>
+      <h2>¡Bienvenido a Santa Secreto!</h2>
+      <p class="modal-subtitle">Elige tu nombre y un muñeco navideño exclusivo para ti</p>
 
       <div class="form-group">
-        <label for="welcomeMemberSelect">1. ¿Quién eres?</label>
+        <label for="welcomeMemberSelect">¿Quién eres?</label>
         <select id="welcomeMemberSelect"></select>
       </div>
 
-      <!-- CAMPO DE CONTRASEÑA SOLO VISIBLE AL SELECCIONAR A NICOLAS -->
-      <div class="form-group admin-auth-box hidden" id="adminAuthBox">
-        <label for="adminPasswordInput">🔐 Contraseña de Administrador (Nicolas):</label>
+      <!-- CAMPO DE CONTRASEÑA SOLO PARA NICOLAS (ADMIN) -->
+      <div id="adminAuthBox" class="admin-auth-box hidden">
+        <label for="adminPasswordInput">🔐 Contraseña de Administrador (Nicolas)</label>
         <input
           type="password"
           id="adminPasswordInput"
-          placeholder="Ingresa tu clave de administrador"
-          autocomplete="current-password"
+          placeholder="Ingresa tu clave de administrador..."
         />
-        <div class="helper-text error-text hidden" id="adminAuthError">
-          ❌ Contraseña incorrecta. Inténtalo de nuevo.
-        </div>
+        <small id="adminAuthError" class="auth-error hidden">Contraseña incorrecta. Intenta de nuevo.</small>
       </div>
 
       <div class="form-group">
-        <label>2. Escoge tu muñeco:</label>
-        <div class="avatar-grid" id="avatarGrid"></div>
+        <label>Elige tu muñeco navideño</label>
+        <div id="avatarGrid" class="avatar-grid"></div>
       </div>
 
-      <button type="button" class="btn-primary full-width btn-lg" id="enterAppBtn">
+      <button type="button" id="enterAppBtn" class="btn-primary">
         Entrar con mi avatar 🎄
       </button>
     </div>
   </div>
 
-  <div class="container">
-    <!-- BARRA DE PERFIL ACTIVO -->
-    <div class="user-bar" id="userBar">
-      <div class="user-profile-info">
-        <span class="active-avatar" id="activeUserAvatar">🎅</span>
-        <div class="user-text">
-          <small id="activeUserRole">Participando como:</small>
-          <strong id="activeUserName">Invitado</strong>
+  <div class="snow-bg" aria-hidden="true"></div>
+
+  <header class="hero">
+    <div class="hero-badge">🎅 Edición Familiar</div>
+    <h1>🎄 Santa Secreto</h1>
+    <p class="subtitle">Comparte tus 3 opciones de regalo y descubre qué quiere tu familia</p>
+
+    <div class="countdown-card" aria-label="Cuenta regresiva para el 23 de diciembre">
+      <div class="countdown-title">⏳ Tiempo restante hasta el 23 de diciembre</div>
+      <div class="countdown-grid">
+        <div class="time-box">
+          <span id="days">00</span>
+          <small>Días</small>
+        </div>
+        <div class="time-box">
+          <span id="hours">00</span>
+          <small>Horas</small>
+        </div>
+        <div class="time-box">
+          <span id="minutes">00</span>
+          <small>Min</small>
+        </div>
+        <div class="time-box">
+          <span id="seconds">00</span>
+          <small>Seg</small>
         </div>
       </div>
-      <button type="button" class="btn-ghost" id="changeProfileBtn">
-        🔄 Cambiar
-      </button>
     </div>
+  </header>
 
-    <header>
-      <div class="snow-banner">❄️ 🎄 🎅 🎁 ✨</div>
-      <h1>Santa Secreto Familiar</h1>
-      <p>
-        Sube hasta 3 ideas de regalo con título, descripción y foto antes del 23 de diciembre.
-      </p>
-
-      <div class="countdown-box">
-        <div class="countdown-title">⏳ Cierre: 23 de diciembre</div>
-        <div class="countdown-grid" id="countdown">
-          <div class="time-unit"><span id="days">00</span><small>Días</small></div>
-          <div class="time-unit"><span id="hours">00</span><small>Horas</small></div>
-          <div class="time-unit"><span id="minutes">00</span><small>Minutos</small></div>
-          <div class="time-unit"><span id="seconds">00</span><small>Segundos</small></div>
+  <main class="container">
+    <!-- BARRA DE PERFIL ACTIVO -->
+    <section class="card profile-bar">
+      <div class="profile-info">
+        <span id="activeUserAvatar" class="profile-avatar">🎄</span>
+        <div>
+          <small id="activeUserRole" class="helper-text">Participando como:</small>
+          <div id="activeUserName" class="profile-name">Invitado</div>
         </div>
       </div>
-    </header>
+      <button type="button" id="changeProfileBtn" class="btn-ghost">Cambiar perfil</button>
+    </section>
 
     <!-- ESTADO DE PARTICIPACIÓN -->
-    <section class="status-panel">
-      <details class="status-card" open>
-        <summary>
-          <span>✅ Ya pusieron regalo</span>
-          <span class="badge" id="doneCount">0</span>
-        </summary>
-        <div class="chip-list" id="doneList"></div>
-      </details>
+    <section class="card status-card">
+      <div class="section-header">
+        <h2>📋 Estado de la Familia</h2>
+        <span class="helper-text">Toca un nombre para ver qué pidió</span>
+      </div>
+      <div class="status-columns">
+        <div class="status-box done-box">
+          <h3>✅ Ya pusieron regalo (<span id="doneCount">0</span>)</h3>
+          <div id="doneList" class="chip-list"></div>
+        </div>
+        <div class="status-box pending-box">
+          <h3>⏳ Faltan por poner regalo (<span id="pendingCount">0</span>)</h3>
+          <div id="pendingList" class="chip-list"></div>
+        </div>
+      </div>
 
-      <details class="status-card missing" open>
-        <summary>
-          <span>👀 Todavía faltan</span>
-          <span class="badge" id="pendingCount">0</span>
-        </summary>
-        <div class="chip-list" id="pendingList"></div>
+      <!-- PANEL DE CONFIGURACIÓN SOLO VISIBLE PARA EL ADMINISTRADOR (NICOLAS) -->
+      <details id="adminFamilyConfig" class="members-config hidden">
+        <summary>👑 Panel Admin: Editar lista de integrantes</summary>
+        <p class="helper-text">Escribe los nombres separados por coma:</p>
+        <textarea id="membersInput" rows="2"></textarea>
+        <button type="button" id="saveMembersBtn" class="btn-secondary">Guardar integrantes</button>
       </details>
     </section>
 
-    <!-- PESTAÑAS RÁPIDAS EN CELULAR -->
-    <nav class="mobile-tabs" aria-label="Navegación rápida">
-      <button type="button" class="tab-btn active" data-tab="formSection">🎁 Subir mi regalo</button>
-      <button type="button" class="tab-btn" data-tab="inspectSection">🔍 Ver qué pidieron</button>
+    <!-- NAVEGACIÓN POR PESTAÑAS EN MÓVIL -->
+    <nav class="mobile-tabs" aria-label="Navegación principal">
+      <button type="button" class="tab-btn active" data-tab="formSection">🎁 Subir mis regalos</button>
+      <button type="button" class="tab-btn" data-tab="inspectSection">🔍 Consultar familia</button>
     </nav>
 
-    <main class="main-grid">
-      <!-- SECCIÓN 1: FORMULARIO DE 3 OPCIONES CON TÍTULO + DESCRIPCIÓN + FOTO -->
-      <section class="card-box mobile-tab-panel active" id="formSection">
-        <h2>🎁 Mis 3 opciones de regalo</h2>
+    <div class="grid-layout">
+      <!-- FORMULARIO PARA SUBIR 3 OPCIONES CON DESCRIPCIÓN Y FOTO CADA UNA -->
+      <section id="formSection" class="card form-card tab-panel active">
+        <h2>🎁 Subir o Editar mis Regalos</h2>
         <form id="giftForm">
           <div class="form-group">
-            <label for="memberSelect">¿Quién eres?</label>
+            <label for="memberSelect">¿Quién sube las opciones?</label>
             <select id="memberSelect" required></select>
           </div>
 
           <!-- OPCIÓN 1 -->
-          <div class="gift-slot-card">
-            <div class="slot-header">
-              <span class="slot-badge">Opción 1 (Principal)</span>
+          <div class="option-slot">
+            <div class="option-slot-header">
+              <span class="option-badge">Opción 1 (Obligatoria)</span>
             </div>
             <div class="form-group">
-              <label for="giftTitle1">Título del regalo</label>
-              <input
-                type="text"
-                id="giftTitle1"
-                placeholder="Ej: Termo térmico negro"
-                required
-              />
+              <label for="giftTitle1">¿Qué regalo quieres?</label>
+              <input type="text" id="giftTitle1" placeholder="Ej: Buzo navideño talla M" required />
             </div>
             <div class="form-group">
-              <label for="giftDesc1">Descripción / detalles</label>
-              <textarea
-                id="giftDesc1"
-                rows="2"
-                placeholder="Ej: De 750ml, con tapa antiderrame, color negro o azul oscuro."
-              ></textarea>
+              <label for="giftDesc1">Descripción o detalles</label>
+              <textarea id="giftDesc1" rows="2" placeholder="Color, talla, tienda o enlace de referencia..."></textarea>
             </div>
-            <div class="form-group no-margin">
-              <label for="imageFile1" class="file-upload-btn">
-                📷 Subir foto Opción 1
-              </label>
-              <input type="file" id="imageFile1" accept="image/*" class="hidden-file-input" />
-              <input
-                type="url"
-                id="imageUrl1"
-                placeholder="O pega enlace de imagen aquí..."
-              />
-              <div class="img-preview-box" id="previewBox1">
+            <div class="form-group">
+              <label>Foto de referencia (Opción 1)</label>
+              <div class="photo-inputs">
+                <label class="file-upload-btn" for="imageFile1">📷 Subir foto</label>
+                <input type="file" id="imageFile1" accept="image/*" class="hidden-file-input" />
+                <input type="url" id="imageUrl1" placeholder="O pega link de imagen (https://...)" />
+              </div>
+              <div id="previewBox1" class="image-preview-box">
                 <span class="preview-placeholder">🎄 Vista previa foto 1</span>
               </div>
             </div>
           </div>
 
           <!-- OPCIÓN 2 -->
-          <div class="gift-slot-card">
-            <div class="slot-header">
-              <span class="slot-badge optional">Opción 2 (Opcional)</span>
+          <div class="option-slot">
+            <div class="option-slot-header">
+              <span class="option-badge optional">Opción 2 (Opcional)</span>
             </div>
             <div class="form-group">
-              <label for="giftTitle2">Título del regalo</label>
-              <input
-                type="text"
-                id="giftTitle2"
-                placeholder="Ej: Camiseta oversize"
-              />
+              <label for="giftTitle2">¿Qué regalo quieres?</label>
+              <input type="text" id="giftTitle2" placeholder="Ej: Audífonos inalámbricos" />
             </div>
             <div class="form-group">
-              <label for="giftDesc2">Descripción / detalles</label>
-              <textarea
-                id="giftDesc2"
-                rows="2"
-                placeholder="Ej: Talla M, en algodón, color blanco o beige."
-              ></textarea>
+              <label for="giftDesc2">Descripción o detalles</label>
+              <textarea id="giftDesc2" rows="2" placeholder="Marca, color o dónde conseguirlo..."></textarea>
             </div>
-            <div class="form-group no-margin">
-              <label for="imageFile2" class="file-upload-btn">
-                📷 Subir foto Opción 2
-              </label>
-              <input type="file" id="imageFile2" accept="image/*" class="hidden-file-input" />
-              <input
-                type="url"
-                id="imageUrl2"
-                placeholder="O pega enlace de imagen aquí..."
-              />
-              <div class="img-preview-box" id="previewBox2">
+            <div class="form-group">
+              <label>Foto de referencia (Opción 2)</label>
+              <div class="photo-inputs">
+                <label class="file-upload-btn" for="imageFile2">📷 Subir foto</label>
+                <input type="file" id="imageFile2" accept="image/*" class="hidden-file-input" />
+                <input type="url" id="imageUrl2" placeholder="O pega link de imagen (https://...)" />
+              </div>
+              <div id="previewBox2" class="image-preview-box">
                 <span class="preview-placeholder">🎄 Vista previa foto 2</span>
               </div>
             </div>
           </div>
 
           <!-- OPCIÓN 3 -->
-          <div class="gift-slot-card">
-            <div class="slot-header">
-              <span class="slot-badge optional">Opción 3 (Opcional)</span>
+          <div class="option-slot">
+            <div class="option-slot-header">
+              <span class="option-badge optional">Opción 3 (Opcional)</span>
             </div>
             <div class="form-group">
-              <label for="giftTitle3">Título del regalo</label>
-              <input
-                type="text"
-                id="giftTitle3"
-                placeholder="Ej: Libro de suspenso"
-              />
+              <label for="giftTitle3">¿Qué regalo quieres?</label>
+              <input type="text" id="giftTitle3" placeholder="Ej: Perfume o libro" />
             </div>
             <div class="form-group">
-              <label for="giftDesc3">Descripción / detalles</label>
-              <textarea
-                id="giftDesc3"
-                rows="2"
-                placeholder="Ej: Cualquier novela de misterio o thriller psicológico."
-              ></textarea>
+              <label for="giftDesc3">Descripción o detalles</label>
+              <textarea id="giftDesc3" rows="2" placeholder="Nombre exacto o detalles..."></textarea>
             </div>
-            <div class="form-group no-margin">
-              <label for="imageFile3" class="file-upload-btn">
-                📷 Subir foto Opción 3
-              </label>
-              <input type="file" id="imageFile3" accept="image/*" class="hidden-file-input" />
-              <input
-                type="url"
-                id="imageUrl3"
-                placeholder="O pega enlace de imagen aquí..."
-              />
-              <div class="img-preview-box" id="previewBox3">
+            <div class="form-group">
+              <label>Foto de referencia (Opción 3)</label>
+              <div class="photo-inputs">
+                <label class="file-upload-btn" for="imageFile3">📷 Subir foto</label>
+                <input type="file" id="imageFile3" accept="image/*" class="hidden-file-input" />
+                <input type="url" id="imageUrl3" placeholder="O pega link de imagen (https://...)" />
+              </div>
+              <div id="previewBox3" class="image-preview-box">
                 <span class="preview-placeholder">🎄 Vista previa foto 3</span>
               </div>
             </div>
           </div>
 
-          <div class="btn-row">
-            <button type="submit" class="btn-primary btn-lg full-width">
-              Guardar mis opciones 🎁
-            </button>
-          </div>
+          <button type="submit" class="btn-primary">Guardar mis opciones 🎁</button>
         </form>
       </section>
 
-      <!-- SECCIÓN 2: CONSULTA INDIVIDUAL + LISTA GENERAL -->
-      <section class="card-box mobile-tab-panel" id="inspectSection">
-        <h2>🔍 Consultar por persona</h2>
-        <div class="form-group">
-          <label for="inspectMemberSelect">Elige a alguien para ver si ya puso regalo:</label>
-          <select id="inspectMemberSelect"></select>
+      <!-- CONSULTA INDIVIDUAL Y MURO GENERAL -->
+      <section id="inspectSection" class="card gifts-card tab-panel">
+        <div class="inspect-box">
+          <h2>🔍 Consultar qué quiere un familiar</h2>
+          <div class="form-group">
+            <label for="inspectMemberSelect">Selecciona a la persona:</label>
+            <select id="inspectMemberSelect"></select>
+          </div>
+          <div id="inspectedGiftBox"></div>
         </div>
-
-        <div id="inspectedGiftBox" class="inspect-result-box"></div>
 
         <hr class="section-divider" />
 
-        <h3 class="sub-heading">✨ Todas las opciones publicadas</h3>
-        <div class="gifts-list" id="giftsList"></div>
+        <div class="gifts-header">
+          <h2>✨ Todas las Opciones Publicadas</h2>
+        </div>
+        <div id="giftsList" class="gifts-grid"></div>
       </section>
-    </main>
-
-    <!-- PANEL EXCLUSIVO PARA ADMINISTRADOR (NICOLAS) -->
-    <details class="family-config hidden" id="adminFamilyConfig">
-      <summary>👑 Panel Admin (Nicolas): Editar lista de integrantes</summary>
-      <div class="config-body">
-        <input
-          type="text"
-          id="membersInput"
-          placeholder="Separa los nombres con comas"
-        />
-        <button type="button" class="btn-secondary" id="saveMembersBtn">Actualizar familia</button>
-      </div>
-    </details>
-
-    <div class="footer-art">
-      <svg width="220" height="72" viewBox="0 0 260 85" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Árbol y regalos navideños">
-        <rect x="0" y="72" width="260" height="12" rx="6" fill="#ffffff" fill-opacity="0.35" />
-        <polygon points="75,12 45,42 105,42" fill="#2e7d32" />
-        <polygon points="75,28 38,60 112,60" fill="#1b5e20" />
-        <rect x="69" y="60" width="12" height="12" fill="#5d4037" />
-        <circle cx="75" cy="9" r="5" fill="#fbc02d" />
-        <rect x="132" y="44" width="32" height="28" rx="4" fill="#c62828" />
-        <rect x="146" y="44" width="4" height="28" fill="#fbc02d" />
-        <rect x="132" y="56" width="32" height="4" fill="#fbc02d" />
-        <rect x="174" y="50" width="26" height="22" rx="4" fill="#1565c0" />
-        <rect x="185" y="50" width="4" height="22" fill="#fff59d" />
-      </svg>
     </div>
-  </div>
+  </main>
 
-  <div class="toast" id="toast">¡Listo!</div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
