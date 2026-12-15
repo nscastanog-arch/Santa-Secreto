@@ -827,19 +827,18 @@ button:active {
 
 /* AVATARES BLOQUEADOS CUANDO OTRO FAMILIAR YA LOS ESCOGIÓ */
 .avatar-option.taken {
-  opacity: 0.42;
+  opacity: 0.45;
   cursor: not-allowed;
-  background: rgba(15, 23, 42, 0.35);
-  border-color: rgba(148, 163, 184, 0.25);
-  filter: grayscale(0.6);
+  background: #eceff1;
+  border-color: #cfd8dc;
+  filter: grayscale(0.7);
 }
 
 .avatar-option.taken:hover {
   transform: none;
-  border-color: rgba(148, 163, 184, 0.25);
 }
 
 .avatar-option.taken .avatar-label {
-  color: #fca5a5;
+  color: #c62828;
   font-weight: 700;
 }
